@@ -168,6 +168,19 @@ function extraireIdScreenEnAttente(messageBot) {
     return screenId;
 }
 
+// Seuls ces salons servent au ladder : attaque, défense et tempo.
+function estSalonScreen(nomSalon) {
+    const salon = (nomSalon || "").toLowerCase();
+
+    return (
+        salon.includes("attaque") ||
+        salon.includes("defense") ||
+        salon.includes("défense") ||
+        /(^|[-_])def($|[-_])/.test(salon) ||
+        salon.includes("tempo")
+    );
+}
+
 // Premier passage : récupère aussi les anciens screens encore en attente.
 async function scannerHistoriqueScreens(guild) {
     const trouves = {};
@@ -182,6 +195,9 @@ async function scannerHistoriqueScreens(guild) {
     const salonsVus = new Set();
 
     for (const salon of salons) {
+        // Ignore complètement les salons de discussion sans rapport avec le ladder.
+        if (!estSalonScreen(salon.name)) continue;
+
         if (!salon.isTextBased?.() || !salon.messages?.fetch || salonsVus.has(salon.id)) {
             continue;
         }
@@ -370,15 +386,7 @@ client.on(Events.MessageCreate, async (message) => {
 
         const salon = message.channel.name.toLowerCase();
 
-        if (
-            salon.includes("attaque") ||
-            salon.includes("attaques") ||
-            salon.includes("defense") ||
-            salon.includes("défense") ||
-            salon.includes("defenses") ||
-            salon.includes("défenses") ||
-            salon.includes("tempo")
-        ) {
+        if (estSalonScreen(salon)) {
 
             const row = new ActionRowBuilder().addComponents(
                 new ButtonBuilder()
