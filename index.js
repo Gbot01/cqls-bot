@@ -1,11 +1,11 @@
-const { 
-    Client, 
-    GatewayIntentBits, 
-    Partials, 
-    ActionRowBuilder, 
-    ButtonBuilder, 
-    ButtonStyle, 
-    Events 
+const {
+    Client,
+    GatewayIntentBits,
+    Partials,
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    Events
 } = require("discord.js");
 const axios = require("axios");
 const fs = require("fs");
@@ -48,7 +48,7 @@ const tempo = {
     "20-25": 300,
     "25-30": 350,
     "30+": 400,
-    "50+": 750,
+    "50+": 750
 };
 
 // =========================
@@ -60,10 +60,11 @@ const filePath = "saison.json";
 const token = process.env.GITHUB_TOKEN;
 
 // =========================
-// SAISON LOCAL + HISTORIQUE DES VALIDATIONS
+// SAISON LOCALE + HISTORIQUE DES VALIDATIONS
 // =========================
 const SAISON_FILE = "./saison.json";
 const SAISON_FORMAT = "cqls-saison-v2";
+
 let saison = {};
 let validations = {};
 let pendingScreens = {};
@@ -73,9 +74,9 @@ function saisonSnapshot() {
     return {
         format: SAISON_FORMAT,
         points: saison,
-        validations: validations,
-        pendingScreens: pendingScreens,
-        pendingScreensScannedGuilds: pendingScreensScannedGuilds
+        validations,
+        pendingScreens,
+        pendingScreensScannedGuilds
     };
 }
 
@@ -83,28 +84,38 @@ function loadLocalSaison() {
     if (!fs.existsSync(SAISON_FILE)) return;
 
     const data = JSON.parse(fs.readFileSync(SAISON_FILE, "utf8"));
+
     if (!data || typeof data !== "object" || Array.isArray(data)) {
         throw new Error("Format de saison.json invalide");
     }
 
     if (data.format === SAISON_FORMAT) {
-        if (!data.points || !data.validations ||
+        if (
+            !data.points ||
+            !data.validations ||
             typeof data.points !== "object" ||
             typeof data.validations !== "object" ||
-            Array.isArray(data.points) || Array.isArray(data.validations)) {
+            Array.isArray(data.points) ||
+            Array.isArray(data.validations)
+        ) {
             throw new Error("Données de saison.json invalides");
         }
 
-        if (data.pendingScreens !== undefined &&
-            (!data.pendingScreens || typeof data.pendingScreens !== "object" ||
-             Array.isArray(data.pendingScreens))) {
+        if (
+            data.pendingScreens !== undefined &&
+            (!data.pendingScreens ||
+                typeof data.pendingScreens !== "object" ||
+                Array.isArray(data.pendingScreens))
+        ) {
             throw new Error("Historique des screens en attente invalide");
         }
 
-        if (data.pendingScreensScannedGuilds !== undefined &&
+        if (
+            data.pendingScreensScannedGuilds !== undefined &&
             (!data.pendingScreensScannedGuilds ||
-             typeof data.pendingScreensScannedGuilds !== "object" ||
-             Array.isArray(data.pendingScreensScannedGuilds))) {
+                typeof data.pendingScreensScannedGuilds !== "object" ||
+                Array.isArray(data.pendingScreensScannedGuilds))
+        ) {
             throw new Error("État du scan des screens invalide");
         }
 
@@ -113,8 +124,14 @@ function loadLocalSaison() {
         pendingScreens = data.pendingScreens || {};
         pendingScreensScannedGuilds = data.pendingScreensScannedGuilds || {};
     } else {
-        if (!Object.entries(data).every(([id, points]) => /^\d+$/.test(id) &&
-            typeof points === "number" && Number.isFinite(points))) {
+        const ancienFormatValide = Object.entries(data).every(
+            ([id, points]) =>
+                /^\d+$/.test(id) &&
+                typeof points === "number" &&
+                Number.isFinite(points)
+        );
+
+        if (!ancienFormatValide) {
             throw new Error("Ancien format de saison.json non reconnu");
         }
 
@@ -160,6 +177,7 @@ function extraireIdScreenEnAttente(messageBot) {
     if (!boutonValider) return null;
 
     const screenId = boutonValider.slice("valider_".length);
+
     if (!customIds.includes(`refuser_${screenId}`)) return null;
 
     const messageReference = messageBot.reference?.messageId;
@@ -195,15 +213,17 @@ async function scannerHistoriqueScreens(guild) {
     const salonsVus = new Set();
 
     for (const salon of salons) {
-        // Ignore complètement les salons de discussion sans rapport avec le ladder.
         if (!estSalonScreen(salon.name)) continue;
 
-        if (!salon.isTextBased?.() || !salon.messages?.fetch || salonsVus.has(salon.id)) {
+        if (
+            !salon.isTextBased?.() ||
+            !salon.messages?.fetch ||
+            salonsVus.has(salon.id)
+        ) {
             continue;
         }
 
         salonsVus.add(salon.id);
-
         let before;
 
         while (true) {
@@ -215,7 +235,10 @@ async function scannerHistoriqueScreens(guild) {
                     ...(before ? { before } : {})
                 });
             } catch (error) {
-                console.error(`Historique inaccessible pour #${salon.name || salon.id} :`, error);
+                console.error(
+                    `Historique inaccessible pour #${salon.name || salon.id} :`,
+                    error
+                );
                 scanComplet = false;
                 break;
             }
@@ -225,11 +248,23 @@ async function scannerHistoriqueScreens(guild) {
             for (const messageBot of messages.values()) {
                 const screenId = extraireIdScreenEnAttente(messageBot);
 
-                if (!screenId || validations[screenId] || pendingScreens[screenId]) {
+                if (
+                    !screenId ||
+                    validations[screenId] ||
+                    pendingScreens[screenId]
+                ) {
                     continue;
                 }
 
-                const screen = await salon.messages.fetch(screenId).catch(() => null);
+                const screen = await salon.messages.fetch(screenId).catch(error => {
+                    // Un screen supprimé pendant le scan n'est pas ajouté.
+                    if (error.code !== 10008) {
+                        console.error("Impossible de récupérer un ancien screen :", error);
+                        scanComplet = false;
+                    }
+                    return null;
+                });
+
                 if (!screen || screen.author.bot) continue;
 
                 trouves[screenId] = {
@@ -255,6 +290,9 @@ async function scannerHistoriqueScreens(guild) {
     return { trouves, scanComplet };
 }
 
+// Vérifie que les screens en attente existent encore sur Discord.
+// Une entrée n'est supprimée que si Discord confirme "Unknown Message"
+// ou "Unknown Channel". Les erreurs de permissions/réseau sont conservées.
 async function chargerScreensEnAttente(guild) {
     let scanComplet = true;
 
@@ -272,6 +310,54 @@ async function chargerScreensEnAttente(guild) {
         scanComplet = resultat.scanComplet;
     }
 
+    const screensASupprimer = [];
+
+    for (const [messageId, screen] of Object.entries(pendingScreens)) {
+        if (screen.guildId !== guild.id) continue;
+
+        let salon;
+
+        try {
+            salon = await guild.channels.fetch(screen.channelId);
+        } catch (error) {
+            if (error.code === 10003) {
+                screensASupprimer.push(messageId);
+            } else {
+                console.error("Impossible de vérifier le salon du screen :", error);
+                scanComplet = false;
+            }
+            continue;
+        }
+
+        if (!salon || !salon.isTextBased?.() || !salon.messages?.fetch) {
+            scanComplet = false;
+            continue;
+        }
+
+        try {
+            await salon.messages.fetch(messageId);
+        } catch (error) {
+            if (error.code === 10008) {
+                screensASupprimer.push(messageId);
+            } else {
+                console.error("Impossible de vérifier le message du screen :", error);
+                scanComplet = false;
+            }
+        }
+    }
+
+    if (screensASupprimer.length > 0) {
+        modifierSaison(() => {
+            for (const messageId of screensASupprimer) {
+                delete pendingScreens[messageId];
+            }
+        });
+
+        console.log(
+            `${screensASupprimer.length} screen(s) supprimé(s) de la liste d'attente.`
+        );
+    }
+
     const liste = Object.entries(pendingScreens)
         .filter(([messageId, screen]) =>
             screen.guildId === guild.id && !validations[messageId]
@@ -287,8 +373,11 @@ loadLocalSaison();
 // BACKUP MANUEL
 // =========================
 async function backupToGitHub() {
-    const url = `https://api.github.com/repos/${owner}/${repo}/contents/${filePath}`;
+    if (!token) {
+        throw new Error("La variable GITHUB_TOKEN est absente dans Railway.");
+    }
 
+    const url = `https://api.github.com/repos/${owner}/${repo}/contents/${filePath}`;
     let sha = null;
 
     try {
@@ -298,30 +387,44 @@ async function backupToGitHub() {
                 Accept: "application/vnd.github.v3+json"
             }
         });
-
         sha = current.data.sha;
-    } catch {}
+    } catch (error) {
+        if (error.response?.status !== 404) {
+            throw error;
+        }
+    }
 
     const updatedContent = Buffer.from(
         JSON.stringify(saisonSnapshot(), null, 2)
     ).toString("base64");
 
-    await axios.put(url, {
-        message: "Backup saison.json",
-        content: updatedContent,
-        sha: sha
-    }, {
-        headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/vnd.github.v3+json"
+    await axios.put(
+        url,
+        {
+            message: "Backup saison.json",
+            content: updatedContent,
+            ...(sha ? { sha } : {})
+        },
+        {
+            headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: "application/vnd.github.v3+json"
+            }
         }
-    });
-}// =========================
+    );
+}
+
+// =========================
 // READY
 // =========================
 client.on("ready", () => {
     console.log(`🔥 Bot connecté : ${client.user.tag}`);
-    client.guilds.cache.forEach(g => g.members.fetch());
+
+    client.guilds.cache.forEach(guild => {
+        guild.members.fetch().catch(error => {
+            console.error(`Impossible de charger les membres de ${guild.name} :`, error);
+        });
+    });
 });
 
 // =========================
@@ -335,12 +438,15 @@ function calculPoints(salon, mentionsCount) {
         if (salon.includes("10-20")) return tempo["10-20"];
         if (salon.includes("20-25")) return tempo["20-25"];
         if (salon.includes("25-30")) return tempo["25-30"];
-        if (salon.includes("plus-de-30")) return tempo["30+"];
         if (salon.includes("plus-de-50")) return tempo["50+"];
+        if (salon.includes("plus-de-30")) return tempo["30+"];
         return 0;
     }
 
-    if (salon.includes("attaques-no-def") || salon.includes("attaque-no-def")) {
+    if (
+        salon.includes("attaques-no-def") ||
+        salon.includes("attaque-no-def")
+    ) {
         return 50;
     }
 
@@ -349,14 +455,15 @@ function calculPoints(salon, mentionsCount) {
 
     if (!match) return 0;
 
-    const ennemis = parseInt(match[1]);
+    const ennemis = parseInt(match[1], 10);
     const allies = mentionsCount;
 
-    if (allies > 5) return 0;
+    if (allies < 1 || allies > 5 || ennemis < 0 || ennemis > 5) {
+        return 0;
+    }
 
-    return type === "attaque"
-        ? attaque[allies][ennemis]
-        : defense[allies][ennemis];
+    const bareme = type === "attaque" ? attaque : defense;
+    return bareme[allies]?.[ennemis] ?? 0;
 }
 
 // =========================
@@ -368,171 +475,192 @@ const SCREEN_COOLDOWN = 1000;
 // =========================
 // MESSAGE CREATE (screens + commandes)
 // =========================
-client.on(Events.MessageCreate, async (message) => {
-
+client.on(Events.MessageCreate, async message => {
     if (message.author.bot) return;
 
-    // SCREEN
-    if (message.attachments.size > 0) {
+    try {
+        // SCREEN
+        if (message.attachments.size > 0) {
+            const now = Date.now();
+            const prev = lastScreenTime.get(message.author.id) || 0;
 
-        const now = Date.now();
-        const prev = lastScreenTime.get(message.author.id) || 0;
+            if (now - prev < SCREEN_COOLDOWN) return;
 
-        if (now - prev < SCREEN_COOLDOWN) {
-            return;
+            lastScreenTime.set(message.author.id, now);
+
+            const salon = message.channel.name.toLowerCase();
+
+            if (message.guild && estSalonScreen(salon)) {
+                const row = new ActionRowBuilder().addComponents(
+                    new ButtonBuilder()
+                        .setCustomId(`valider_${message.id}`)
+                        .setLabel("🟩 Valider")
+                        .setStyle(ButtonStyle.Success),
+                    new ButtonBuilder()
+                        .setCustomId(`refuser_${message.id}`)
+                        .setLabel("🟥 Refuser")
+                        .setStyle(ButtonStyle.Danger)
+                );
+
+                const reponseBot = await message.reply({
+                    content: "📌 Screen détecté — cliquez pour valider ou refuser.",
+                    components: [row]
+                });
+
+                try {
+                    modifierSaison(() => {
+                        pendingScreens[message.id] = {
+                            guildId: message.guild.id,
+                            channelId: message.channel.id,
+                            userId: message.author.id,
+                            createdAt: message.createdTimestamp,
+                            botMessageId: reponseBot.id
+                        };
+                    });
+                } catch (error) {
+                    console.error("Impossible d'enregistrer le screen en attente :", error);
+                }
+            }
         }
 
-        lastScreenTime.set(message.author.id, now);
+        // LADDER
+        if (message.content === "!ladder") {
+            if (Object.keys(saison).length === 0) {
+                return message.reply("📉 Aucun point pour le moment.");
+            }
 
-        const salon = message.channel.name.toLowerCase();
+            if (!message.guild) return;
 
-        if (estSalonScreen(salon)) {
+            const classement = Object.entries(saison)
+                .sort((a, b) => b[1] - a[1]);
 
-            const row = new ActionRowBuilder().addComponents(
-                new ButtonBuilder()
-                    .setCustomId(`valider_${message.id}`)
-                    .setLabel("🟩 Valider")
-                    .setStyle(ButtonStyle.Success),
+            let ladder = "🏆 **Ladder de la saison**\n\n";
+            const podium = ["🥇 1er", "🥈 2e", "🥉 3e"];
+            let index = 0;
 
-                new ButtonBuilder()
-                    .setCustomId(`refuser_${message.id}`)
-                    .setLabel("🟥 Refuser")
-                    .setStyle(ButtonStyle.Danger)
-            );
+            for (const [id, points] of classement) {
+                const member = await message.guild.members.fetch(id).catch(() => null);
+                const name = member
+                    ? (member.nickname || member.user.username)
+                    : "Joueur inconnu";
 
-            const reponseBot = await message.reply({
-                content: "📌 Screen détecté — cliquez pour valider ou refuser.",
-                components: [row]
+                if (index < 3) {
+                    ladder += `**${podium[index]} — ${name}** → ${points} points\n`;
+                } else {
+                    ladder += `**${index + 1}e — ${name}** → ${points} points\n`;
+                }
+
+                index++;
+            }
+
+            return message.reply(ladder);
+        }
+
+        // NEWSAISON
+        if (message.content.startsWith("!newsaison")) {
+            modifierSaison(() => {
+                saison = {};
+                validations = {};
             });
 
-            try {
-                modifierSaison(() => {
-                    pendingScreens[message.id] = {
-                        guildId: message.guild.id,
-                        channelId: message.channel.id,
-                        userId: message.author.id,
-                        createdAt: message.createdTimestamp,
-                        botMessageId: reponseBot.id
-                    };
-                });
-            } catch (error) {
-                console.error("Impossible d'enregistrer le screen en attente :", error);
-            }
-        }
-    }
-
-    // LADDER
-    if (message.content === "!ladder") {
-        if (Object.keys(saison).length === 0) {
-            return message.reply("📉 Aucun point pour le moment.");
+            return message.reply("🌟 Nouvelle saison lancée !");
         }
 
-        const classement = Object.entries(saison)
-            .sort((a, b) => b[1] - a[1]);
+        // BACKUP MANUEL
+        if (message.content.startsWith("!backup")) {
+            await backupToGitHub();
+            return message.reply("💾 Saison sauvegardée sur GitHub !");
+        }
 
-        let ladder = "🏆 **Ladder de la saison**\n\n";
+        // SCREENS DÉTECTÉS MAIS PAS ENCORE VALIDÉS / REFUSÉS
+        if (message.content.trim().toLowerCase() === "!enattente") {
+            if (!message.guild) return;
 
-        const podium = ["🥇 1er", "🥈 2e", "🥉 3e"];
-        let index = 0;
+            const membre = message.member ||
+                await message.guild.members.fetch(message.author.id).catch(() => null);
 
-        for (const [id, points] of classement) {
-            const member = await message.guild.members.fetch(id).catch(() => null);
-            const name = member ? (member.nickname || member.user.username) : `ID ${id}`;
-
-            if (index < 3) {
-                ladder += `**${podium[index]} — ${name}** → ${points} points\n`;
-            } else {
-                ladder += `**${index + 1}e — ${name}** → ${points} points\n`;
+            if (
+                !membre ||
+                !membre.roles.cache.some(role => role.name.toLowerCase() === "chef")
+            ) {
+                return message.reply(
+                    "⛔ Seul un chef peut consulter les screens en attente."
+                );
             }
 
-            index++;
-        }
-
-        return message.reply(ladder);
-    }
-
-    // NEWSAISON
-    if (message.content.startsWith("!newsaison")) {
-        modifierSaison(() => {
-            saison = {};
-            validations = {};
-        });
-
-        return message.reply("🌟 Nouvelle saison lancée !");
-    }
-
-    // BACKUP MANUEL
-    if (message.content.startsWith("!backup")) {
-        await backupToGitHub();
-        return message.reply("💾 Saison sauvegardée sur GitHub !");
-    }
-
-    // SCREENS DÉTECTÉS MAIS PAS ENCORE VALIDÉS / REFUSÉS
-    if (message.content.trim().toLowerCase() === "!enattente") {
-        if (!message.guild) return;
-
-        const membre = message.member ||
-            await message.guild.members.fetch(message.author.id).catch(() => null);
-
-        if (!membre || !membre.roles.cache.some(role => role.name.toLowerCase() === "chef")) {
-            return message.reply("⛔ Seul un chef peut consulter les screens en attente.");
-        }
-
-        const messageRecherche = await message.reply("🔎 Recherche des screens en attente...");
-        const { liste, scanComplet } = await chargerScreensEnAttente(message.guild);
-
-        const avertissement = scanComplet
-            ? ""
-            : "\n\n⚠️ Le scan de l'historique est partiel : vérifie que le bot possède les permissions « Voir le salon » et « Lire l'historique des messages » dans tous les salons concernés, puis relance `!enattente`.";
-
-        if (liste.length === 0) {
-            return messageRecherche.edit(
-                `✅ Aucun screen détecté en attente de validation ou de refus.${avertissement}`
+            const messageRecherche = await message.reply(
+                "🔎 Recherche des screens en attente..."
             );
-        }
 
-        const lignes = liste.map(([screenId, screen], index) => {
-            const salon = message.guild.channels.cache.get(screen.channelId);
-            const nomSalon = salon ? `#${salon.name}` : `salon ${screen.channelId}`;
-            const joueur = screen.userId ? `<@${screen.userId}>` : "Joueur inconnu";
-            const date = screen.createdAt
-                ? `<t:${Math.floor(screen.createdAt / 1000)}:R>`
-                : "date inconnue";
-            const lien = `https://discord.com/channels/${screen.guildId}/${screen.channelId}/${screenId}`;
+            const { liste, scanComplet } =
+                await chargerScreensEnAttente(message.guild);
 
-            return `**${index + 1}.** ${joueur} — **${nomSalon}**\n└ ${date} • [Voir le screen](${lien})\n\n`;
-        });
+            const avertissement = scanComplet
+                ? ""
+                : "\n\n⚠️ Le scan ou la vérification est partiel : vérifie que le bot possède les permissions « Voir le salon » et « Lire l'historique des messages » dans tous les salons concernés, puis relance `!enattente`.";
 
-        const morceaux = [];
-        let contenu = `📋 **${liste.length} screen(s) en attente**\n\n`;
-
-        for (const ligne of lignes) {
-            if (contenu.length + ligne.length > 1850) {
-                morceaux.push(contenu);
-                contenu = "";
+            if (liste.length === 0) {
+                return messageRecherche.edit(
+                    `✅ Aucun screen détecté en attente de validation ou de refus.${avertissement}`
+                );
             }
 
-            contenu += ligne;
-        }
+            const lignes = liste.map(([screenId, screen], index) => {
+                const salon = message.guild.channels.cache.get(screen.channelId);
+                const nomSalon = salon
+                    ? `#${salon.name}`
+                    : `salon ${screen.channelId}`;
+                const joueur = screen.userId
+                    ? `<@${screen.userId}>`
+                    : "Joueur inconnu";
+                const date = screen.createdAt
+                    ? `<t:${Math.floor(screen.createdAt / 1000)}:R>`
+                    : "date inconnue";
+                const lien =
+                    `https://discord.com/channels/${screen.guildId}/${screen.channelId}/${screenId}`;
 
-        if (avertissement) {
-            if (contenu.length + avertissement.length <= 1950) {
-                contenu += avertissement;
-            } else {
-                morceaux.push(contenu);
-                contenu = avertissement.trim();
+                return `**${index + 1}.** ${joueur} — **${nomSalon}**\n└ ${date} • [Voir le screen](${lien})\n\n`;
+            });
+
+            const morceaux = [];
+            let contenu = `📋 **${liste.length} screen(s) en attente**\n\n`;
+
+            for (const ligne of lignes) {
+                if (contenu.length + ligne.length > 1850) {
+                    morceaux.push(contenu);
+                    contenu = "";
+                }
+
+                contenu += ligne;
             }
+
+            if (avertissement) {
+                if (contenu.length + avertissement.length <= 1950) {
+                    contenu += avertissement;
+                } else {
+                    morceaux.push(contenu);
+                    contenu = avertissement.trim();
+                }
+            }
+
+            if (contenu) morceaux.push(contenu);
+
+            await messageRecherche.edit(morceaux[0]);
+
+            for (const morceau of morceaux.slice(1)) {
+                await message.channel.send(morceau);
+            }
+
+            return;
         }
+    } catch (error) {
+        console.error("Erreur dans MessageCreate :", error);
 
-        if (contenu) morceaux.push(contenu);
-
-        await messageRecherche.edit(morceaux[0]);
-
-        for (const morceau of morceaux.slice(1)) {
-            await message.channel.send(morceau);
+        if (message.channel?.send) {
+            await message.reply(
+                "❌ Une erreur est survenue pendant cette commande. Vérifie les logs Railway."
+            ).catch(() => {});
         }
-
-        return;
     }
 });
 
@@ -543,12 +671,14 @@ const lastChefValidation = new Map();
 const validationQueue = new Set();
 
 function boutonAnnulation(messageId) {
-    return [new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-            .setCustomId(`annuler_${messageId}`)
-            .setLabel("↩️ Annuler la validation")
-            .setStyle(ButtonStyle.Danger)
-    )];
+    return [
+        new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setCustomId(`annuler_${messageId}`)
+                .setLabel("↩️ Annuler la validation")
+                .setStyle(ButtonStyle.Danger)
+        )
+    ];
 }
 
 function affichageValidation(messageId, record) {
@@ -574,14 +704,27 @@ function affichageValidation(messageId, record) {
     };
 }
 
-client.on(Events.InteractionCreate, async (interaction) => {
+client.on(Events.InteractionCreate, async interaction => {
     if (!interaction.isButton()) return;
 
     const parsed = /^(valider|refuser|annuler)_(\d+)$/.exec(interaction.customId);
     if (!parsed) return;
 
-    // Seuls les membres ayant le rôle « chef » peuvent agir.
-    if (!interaction.member.roles.cache.some(r => r.name.toLowerCase() === "chef")) {
+    if (!interaction.guild) {
+        return interaction.reply({
+            content: "⛔ Cette action doit être effectuée dans un serveur.",
+            ephemeral: true
+        });
+    }
+
+    const membre = await interaction.guild.members
+        .fetch(interaction.user.id)
+        .catch(() => null);
+
+    if (
+        !membre ||
+        !membre.roles.cache.some(role => role.name.toLowerCase() === "chef")
+    ) {
         return interaction.reply({
             content: "⛔ Seul un chef peut valider, refuser ou annuler un screen.",
             ephemeral: true
@@ -605,7 +748,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
     await interaction.deferReply({ ephemeral: true });
 
     if (validationQueue.has(messageId)) {
-        return interaction.editReply("⚠️ Une action est déjà en cours sur ce screen.");
+        return interaction.editReply(
+            "⚠️ Une action est déjà en cours sur ce screen."
+        );
     }
 
     validationQueue.add(messageId);
@@ -616,24 +761,36 @@ client.on(Events.InteractionCreate, async (interaction) => {
         // ANNULER
         if (action === "annuler") {
             if (!dejaTraitee) {
-                return interaction.editReply("⚠️ Validation introuvable dans la saison actuelle (ancienne validation ou ancienne saison).");
+                return interaction.editReply(
+                    "⚠️ Validation introuvable dans la saison actuelle (ancienne validation ou ancienne saison)."
+                );
             }
 
             if (dejaTraitee.statut === "annulee") {
-                await interaction.message.edit(affichageValidation(messageId, dejaTraitee))
-                    .catch(err => console.error("Impossible de mettre à jour le bouton :", err));
+                await interaction.message
+                    .edit(affichageValidation(messageId, dejaTraitee))
+                    .catch(err =>
+                        console.error("Impossible de mettre à jour le bouton :", err)
+                    );
 
-                return interaction.editReply("ℹ️ Cette validation a déjà été annulée. Aucun point retiré.");
+                return interaction.editReply(
+                    "ℹ️ Cette validation a déjà été annulée. Aucun point retiré."
+                );
             }
 
             if (dejaTraitee.statut !== "validee") {
-                return interaction.editReply("⚠️ Ce screen n'a pas été validé : rien à annuler.");
+                return interaction.editReply(
+                    "⚠️ Ce screen n'a pas été validé : rien à annuler."
+                );
             }
 
             const aRetirer = new Map();
 
             for (const id of dejaTraitee.joueurs) {
-                aRetirer.set(id, (aRetirer.get(id) || 0) + dejaTraitee.pointsParJoueur);
+                aRetirer.set(
+                    id,
+                    (aRetirer.get(id) || 0) + dejaTraitee.pointsParJoueur
+                );
             }
 
             for (const [id, montant] of aRetirer) {
@@ -647,7 +804,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
             modifierSaison(() => {
                 for (const [id, montant] of aRetirer) {
                     saison[id] -= montant;
-
                     if (saison[id] === 0) delete saison[id];
                 }
 
@@ -658,27 +814,40 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 };
             });
 
-            const miseAJour = await interaction.message.edit(
-                affichageValidation(messageId, validations[messageId])
-            ).then(() => true).catch(err => {
-                console.error("Annulation enregistrée, mais affichage Discord non modifié :", err);
-                return false;
-            });
+            const miseAJour = await interaction.message
+                .edit(affichageValidation(messageId, validations[messageId]))
+                .then(() => true)
+                .catch(err => {
+                    console.error(
+                        "Annulation enregistrée, mais affichage Discord non modifié :",
+                        err
+                    );
+                    return false;
+                });
 
-            return interaction.editReply(miseAJour
-                ? "↩️ Validation annulée. Les points ont été retirés du classement."
-                : "↩️ Points retirés et sauvegardés, mais impossible de mettre à jour le message Discord.");
+            return interaction.editReply(
+                miseAJour
+                    ? "↩️ Validation annulée. Les points ont été retirés du classement."
+                    : "↩️ Points retirés et sauvegardés, mais impossible de mettre à jour le message Discord."
+            );
         }
 
         // VALIDER / REFUSER
         if (dejaTraitee) {
-            await interaction.message.edit(affichageValidation(messageId, dejaTraitee))
-                .catch(err => console.error("Impossible de réparer l'affichage :", err));
+            await interaction.message
+                .edit(affichageValidation(messageId, dejaTraitee))
+                .catch(err =>
+                    console.error("Impossible de réparer l'affichage :", err)
+                );
 
-            return interaction.editReply("ℹ️ Ce screen a déjà été traité. Aucun point ajouté.");
+            return interaction.editReply(
+                "ℹ️ Ce screen a déjà été traité. Aucun point ajouté."
+            );
         }
 
-        const screenMessage = await interaction.channel.messages.fetch(messageId).catch(() => null);
+        const screenMessage = await interaction.channel.messages
+            .fetch(messageId)
+            .catch(() => null);
 
         if (!screenMessage) {
             return interaction.editReply("⚠️ Screen introuvable.");
@@ -698,8 +867,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             await screenMessage.react("👎").catch(() => {});
 
-            await interaction.message.edit(affichageValidation(messageId, validations[messageId]))
-                .catch(err => console.error("Refus enregistré, mais affichage non modifié :", err));
+            await interaction.message
+                .edit(affichageValidation(messageId, validations[messageId]))
+                .catch(err =>
+                    console.error(
+                        "Refus enregistré, mais affichage non modifié :",
+                        err
+                    )
+                );
 
             return interaction.editReply("✖ Screen refusé.");
         }
@@ -712,7 +887,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
                 return interaction.editReply("⚠️ Aucun ping détecté.");
             }
 
-            const points = calculPoints(screenMessage.channel.name, joueurs.length);
+            const points = calculPoints(
+                screenMessage.channel.name,
+                joueurs.length
+            );
 
             if (!Number.isFinite(points) || points <= 0) {
                 return interaction.editReply("⚠️ Aucun point attribué.");
@@ -735,23 +913,29 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
             await screenMessage.react("👍").catch(() => {});
 
-            const miseAJour = await interaction.message.edit(
-                affichageValidation(messageId, validations[messageId])
-            ).then(() => true).catch(err => {
-                console.error("Validation enregistrée, mais affichage non modifié :", err);
-                return false;
-            });
+            const miseAJour = await interaction.message
+                .edit(affichageValidation(messageId, validations[messageId]))
+                .then(() => true)
+                .catch(err => {
+                    console.error(
+                        "Validation enregistrée, mais affichage non modifié :",
+                        err
+                    );
+                    return false;
+                });
 
-            return interaction.editReply(miseAJour
-                ? "✔ Validation prise en compte. Le bouton d'annulation est disponible."
-                : "✔ Points enregistrés, mais impossible d'afficher le bouton d'annulation. Réessayez le bouton Valider pour actualiser le message sans doubler les points.");
+            return interaction.editReply(
+                miseAJour
+                    ? "✔ Validation prise en compte. Le bouton d'annulation est disponible."
+                    : "✔ Points enregistrés, mais impossible d'afficher le bouton d'annulation. Réessayez le bouton Valider pour actualiser le message sans doubler les points."
+            );
         }
-
     } catch (error) {
         console.error("Erreur traitement screen :", error);
 
-        return interaction.editReply("❌ Erreur lors de l'action. Vérifie les logs Railway et la sauvegarde saison.json.");
-
+        return interaction.editReply(
+            "❌ Erreur lors de l'action. Vérifie les logs Railway et la sauvegarde saison.json."
+        );
     } finally {
         validationQueue.delete(messageId);
     }
