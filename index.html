@@ -1,0 +1,148 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GStuffer</title>
+<style>
+:root{--bg:#120a08;--p:#211310;--l:#523026;--t:#fff3e8;--a:#ffb020;--b:#ff5a36}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--t);font:14px/1.4 system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit;background:var(--p);border:1px solid var(--l);border-radius:6px;padding:7px}button{cursor:pointer}button:hover,button:focus-visible,.on{border-color:var(--a)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}h1,h3{color:var(--a);margin:0}h1{margin-right:auto}h3{font-size:15px}
+.go{background:linear-gradient(90deg,var(--a),var(--b));color:#120a08;font-weight:800}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start}.box{background:var(--p);border:1px solid var(--l);border-radius:10px;padding:10px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px}@media(max-width:800px){.main{grid-template-columns:1fr}}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:6px}.slot{display:flex;gap:3px;min-width:0}.slot>button:first-child{flex:1;display:flex;gap:6px;align-items:center;text-align:left;min-width:0}img{width:36px;height:36px}
+.st{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--l);padding:2px 0}.st span{flex:1}.st input{width:58px;padding:2px}.st em{width:48px;text-align:right;color:var(--b);font-style:normal}
+dialog{background:var(--p);color:var(--t);border:1px solid var(--a);border-radius:10px;width:min(560px,94vw)}#list button{display:flex;gap:8px;width:100%;margin-top:6px;text-align:left}[hidden]{display:none!important}#dlg{width:min(1100px,96vw);max-height:92vh;font-size:15px}#q{width:min(420px,70%);font-size:16px}
+#list{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-top:12px}#list button.card{display:flex;flex-direction:column;gap:0;margin:0;padding:0;overflow:hidden;background:var(--bg);text-align:left}
+.card .head{display:flex;gap:10px;align-items:center;padding:10px;border-bottom:2px solid var(--a)}.card .head img{width:64px;height:64px}.card .head b{display:block;font-size:16px}.card .head small{display:block;opacity:.8}
+.card .ln{padding:4px 10px}.card .ln:nth-child(odd){background:var(--p)}.card em{display:inline-block;min-width:46px;font-style:normal;font-weight:800;color:var(--a)}.card em.neg{color:#ff4d5e}#tip{position:fixed;z-index:20;width:340px;max-width:94vw;max-height:90vh;overflow:auto;background:var(--p);border:2px solid var(--a);border-radius:12px;padding:14px;font-size:16px;box-shadow:0 10px 40px #000a;pointer-events:none}
+.fmline{margin-top:8px;color:var(--a);font-weight:700}.fmb{position:absolute;bottom:2px;left:2px;right:2px;background:var(--a);color:var(--bg);font-size:10px;font-weight:700;border-radius:3px}.st b.ok{color:#2fd873}.st b.ko{color:#ff4d5e}.st b.ok::before{content:'✓ '}.st b.ko::before{content:'✗ '}
+.slots{grid-template-columns:76px 1fr 76px;grid-template-rows:repeat(5,76px);gap:8px}.slot{position:relative}.slot>button:first-child{justify-content:center;padding:2px;text-align:center}.slot img{width:56px;height:56px}
+.slot [data-lock],.slot [data-del]{position:absolute;top:0;right:0;padding:2px 5px;font-size:14px}.slot:has([data-lock].on)>button:first-child{border:2px solid var(--a)}.slot [data-lock]{left:0;right:auto}
+#hero{grid-column:2;grid-row:1/6;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,var(--l),transparent 70%)}#hero img{width:100%;max-height:340px;object-fit:contain}
+#dofus{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:8px 0}#dofus .slot{height:60px}#dofus img{width:40px;height:40px}
+#stats:not(.crit) input,#stats:not(.crit) small{display:none}
+</style>
+<div class="row"><h1>GStuffer</h1><button id="mine"></button><select id="theme" aria-label="Thème"></select><input type="color" id="cbg" aria-label="Fond"><input type="color" id="ca" aria-label="Couleur 1"><input type="color" id="cb" aria-label="Couleur 2"></div>
+<div id="status" role="status"></div>
+<section id="listPage" hidden><div class="row"><input id="find" placeholder="Rechercher un stuff"><button id="new">+ Nouveau stuff</button></div><div id="cards" class="grid"></div></section>
+<section id="edit">
+<div class="row"><input id="prompt" style="flex:1;min-width:240px;padding:16px" placeholder="Iop terre 200, 12 PA, 6 PM, 4500 vitalité, avec 2 dracorunes" aria-label="Ta recherche"><button class="go" id="ask">Générer le stuff</button></div>
+<div class="row"><input id="name" aria-label="Nom du stuff"><select id="cls" aria-label="Classe"></select><label>Niv. <input type="number" id="level" min="1" max="200" style="width:70px"></label><span id="els"></span><label title="Le solveur choisit la meilleure rune pour chaque objet"><input type="checkbox" id="runes"> Dracorunes</label><select id="pts" aria-label="Points de caractéristiques"><option value="classic">Points : 300 stat + 395 vita</option><option value="auto">Points : répartition optimisée</option><option value="none">Sans points</option></select><button id="parcho">Parchoter +100</button><select id="time" aria-label="Durée de recherche"><option value="rapide">Rapide (15 s, 1 stuff)</option><option value="normal" selected>Normal (1 min)</option><option value="long">Approfondi (3 min)</option></select><button class="go" id="run">Optimiser</button><button id="dup">Dupliquer</button><button id="rm">Supprimer</button><select id="vs" aria-label="Comparer avec"></select></div>
+<div class="row"><span>Forgemagie :</span><label><input type="checkbox" id="xpa"> Exo PA</label><label><input type="checkbox" id="xpm"> Exo PM</label><label><input type="checkbox" id="xpo"> Exo PO</label><label><input type="checkbox" id="over"> Forgemagie</label></div>
+<div class="row"><span>Exclure :</span><label><input type="checkbox" name="no" value="Trophée"> Trophée</label><label><input type="checkbox" name="no" value="Dofus"> Dofus</label><label><input type="checkbox" name="no" value="Prysmaradite"> Prysmaradite</label><label><input type="checkbox" name="no" value="Familier"> Familier</label><label><input type="checkbox" name="no" value="Montilier"> Montilier</label><label><input type="checkbox" name="no" value="Bouclier"> Bouclier</label><input id="ban" style="flex:1;min-width:220px" placeholder="Autres : volkorne, muldo, nom d'un objet (séparés par des virgules)" aria-label="Exclusions"></div>
+<div id="results" class="row" aria-live="polite"></div><div id="compare"></div>
+<div class="main"><div><div id="slots" class="slots"></div><div id="dofus"></div><div id="sets" class="box"></div></div><div><button id="showCrit" style="margin-bottom:8px">Modifier les critères (min / max)</button><div id="stats" class="grid"></div></div></div></section>
+<section class="box" style="margin-top:16px"><div class="row"><h3>Boosts et passifs</h3><small>Ajoutés aux stats affichées et aux sorts, pas à la recherche.</small></div><div id="boosts"></div>
+<div class="row"><input id="bn" placeholder="Nom du boost" aria-label="Nom du boost"><select id="bs" aria-label="Statistique"></select><label>Valeur <input type="number" id="bv" style="width:70px"></label><label>Cumul max <input type="number" id="bm" value="1" min="1" style="width:60px"></label><button id="badd">Ajouter</button></div></section>
+<section class="box" style="margin-top:16px"><div class="row"><h3>Sorts</h3><button id="loadSpells">Voir les dégâts</button><select id="range" aria-label="Portée"><option>Mêlée</option><option>Distance</option></select></div><div class="row" id="res">Résistances de la cible (fixe / %) </div><div id="spellList" class="grid"></div></section>
+<div id="tip" class="box" role="tooltip" hidden></div>
+<dialog id="dlg"><input id="q" placeholder="Rechercher un objet"> <button id="close">Fermer</button><div id="current"></div><details><summary>Filtrer par statistiques</summary><div id="want" class="row"></div></details><div id="list"></div></dialog>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const SLOTS='Coiffe Cape Amulette Anneau1 Anneau2 Ceinture Bottes Arme Bouclier Familier Dofus1 Dofus2 Dofus3 Dofus4 Dofus5 Dofus6'.split(' ');
+const E=['Terre','Feu','Eau','Air'],C=['Force','Intelligence','Chance','Agilité'];
+const G={Principales:['PA','PM','Portée','% Critique','Invocations','Initiative','Prospection'],'Caractéristiques':['Vitalité','Sagesse',...C,'Puissance','Soin'],Dommages:['% Dommages finaux','Dommages',...['Neutre',...E].map(x=>'Dommages '+x),'Dommages Critiques','Dommages Poussée'],'Résistances fixes':['Neutre',...E,'Critiques','Poussée'].map(x=>'Résistance '+x),'Résistances %':['Neutre',...E].map(x=>'% Résistance '+x),'Mêlée, distance, sorts':['% Dommages mêlée','% Dommages distance','% Dommages aux sorts',"% Dommages d'armes",'% Résistance mêlée','% Résistance distance'],'Tacle, fuite, retraits':['Tacle','Fuite','Retrait PA','Retrait PM','Esquive PA','Esquive PM']};
+const T={Dragon:['#120a08','#211310','#523026','#fff3e8','#ffb020','#ff5a36'],'Émeraude':['#04130f','#0a221b','#1f5243','#effff8','#3dffa8','#f5d547'],'Néon':['#07060d','#12101f','#35305c','#f6f4ff','#00f0ff','#ff2bd6'],Clair:['#f4f6fb','#ffffff','#c5cde0','#141a2e','#5b2be0','#d6246e']};
+const K=['bg','p','l','t','a','b'];
+let forced=[],list=[],at=0,slot,found=[],results=[],theme={name:'Dragon'};
+try{const s=JSON.parse(localStorage.gstuffer);list=s.list;at=s.at;theme=s.theme}catch{}
+const blank=()=>({name:'Stuff '+(list.length+1),cls:'Iop',level:200,els:[],runes:0,ebene:false,parcho:false,min:{},max:{},picks:{},locks:[],stats:{}});
+if(!list.length)list=[blank()];if(!list[at])at=0;
+const S=()=>list[at],save=()=>{try{localStorage.gstuffer=JSON.stringify({list,at,theme})}catch{}};
+async function api(path,data){const r=await fetch('/api/'+path,data&&{method:'POST',body:JSON.stringify(data)}),j=await r.json();if(!r.ok)throw Error(j.erreur);return j}
+const locked=()=>Object.fromEntries(S().locks.filter(s=>S().picks[s]).map(s=>[s,S().picks[s].id]));
+const pic=i=>i?.image?`<img src="${esc(i.image)}" alt="">`:'';
+const fx=s=>Object.entries(s).map(([k,v])=>`${esc(k)} ${v}`).join(', ');
+function paint(){const c=T[theme.name];K.forEach((k,i)=>document.documentElement.style.setProperty('--'+k,theme[k]||c[i]));$('cbg').value=theme.bg||c[0];$('ca').value=theme.a||c[4];$('cb').value=theme.b||c[5]}
+const art={};async function hero(c){try{art[c]??=(await api('class?cls='+encodeURIComponent(c))).image;if(art[c]&&S().cls===c)$('hero').innerHTML=`<img src="${esc(art[c])}" alt="${esc(c)}"><b>${esc(c)}</b>`}catch{}}
+function detail(n){const s=S(),p=s.added?.[n]||0,sc=s.parcho?100:0,base=n==='Vitalité'?50+5*s.level:0,stuff=(s.stats[n]||0)-p-sc-base;return `<br><small style="display:inline;opacity:.7">${base?base+' base + ':''}${p} points + ${sc} parcho + ${stuff} stuff</small>`}
+function mark(n,v){const lo=S().min[n],hi=S().max[n];if(lo==null&&hi==null)return '';const ok=(lo==null||v>=lo)&&(hi==null||v<=hi);return `class="${ok?'ok':'ko'}" title="${ok?'Critère respecté':'Critère non respecté'}"`}
+const RES=['Neutre',...E].map(e=>'% Résistance '+e);
+const PRESETS=[{name:"Ardeur d'Oto Mustam (par ennemi en vie)",stat:'% Dommages finaux',v:1,max:4},{name:"Ferveur d'Amayiro (par ennemi)",stat:'res',v:1,max:4}];
+const allBoosts=()=>[...PRESETS,...(S().custom||[])];
+function boosted(){const st={...S().stats};for(const b of allBoosts()){const n=S().on?.[b.name]||0;if(n)for(const k of b.stat==='res'?RES:[b.stat])st[k]=(st[k]||0)+b.v*n}for(const k of RES)if(st[k]>50)st[k]=50;return st}
+function boosts(){$('boosts').innerHTML=allBoosts().map((b,i)=>`<div class="st"><span>${esc(b.name)} : +${b.v} ${b.stat==='res'?'% toutes résistances':esc(b.stat)}</span><label>Cumuls <input type="number" min="0" max="${b.max}" value="${S().on?.[b.name]||0}" data-boost="${i}" aria-label="Cumuls ${esc(b.name)}"> / ${b.max}</label>${i>=PRESETS.length?`<button data-bdel="${i-PRESETS.length}" aria-label="Supprimer">✕</button>`:''}</div>`).join('')}
+// Forgemagie de chaque objet : over vita si la case est cochée, exos choisis par la recherche
+function fmOf(){const s=S(),out={},worn=SLOTS.slice(0,10).filter(k=>k!=='Familier'&&s.picks[k]).map(k=>[k,s.picks[k]]);
+ const vita=i=>(i.stats['Vitalité']||0)-(i.over||0),can=i=>vita(i)>0&&vita(i)<=405,on=$('over').checked;
+ for(const x of s.exos||[]){const free=worn.filter(([k,i])=>!out[k]&&!(i.stats[x]>0));
+  const h=x==='PA'?free.find(([,i])=>!can(i))||free[0]:free.find(([,i])=>can(i))||free[0];if(h)out[h[0]]={exo:x}}
+ if(on)for(const[k,i]of worn){const f=out[k]||{};if(!i.custom&&can(i)&&f.exo!=='PA')out[k]={...f,vita:f.exo==='PM'?50:100}}
+ return out}
+const badge=f=>f?[f.exo&&'+1 '+(f.exo==='Portée'?'PO':f.exo),f.vita&&'+'+f.vita+' Vi'].filter(Boolean).join(' · '):'';
+function card(k){const i=S().picks[k];if(!i)return '';const f=fmOf()[k]||{};
+ const rows=Object.entries(i.stats).filter(e=>e[1]).map(([n,v])=>{if(n==='Vitalité')v-=i.over||0;return `<div class="st"><span>${esc(n)}</span><b style="${v<0?'color:#ff4d5e':''}">${v}</b></div>`}).join('');
+ return `<div style="display:flex;gap:10px;align-items:center">${i.image?`<img src="${esc(i.image)}" alt="" style="width:88px;height:88px">`:''}<div><h3>${esc(i.name)}</h3><small>Niv. ${i.level}${i.set?' · '+esc(i.set):''}${i.rune?'<br>Dracorune '+esc(i.rune):''}</small></div></div>${rows}${badge(f)?`<div class="fmline">Forgemagie : ${badge(f)}</div>`:''}`}
+function draw(){const s=S();boosts();const bst=boosted();
+ $('mine').textContent=`Mes stuffs (${list.length})`;$('name').value=s.name;$('cls').value=s.cls;$('level').value=s.level;$('runes').checked=!!s.runes;
+ $('ban').value=s.ban||'';document.querySelectorAll('[name=no]').forEach(i=>i.checked=(s.no||[]).includes(i.value));
+ $('parcho').className=s.parcho?'on':'';$('parcho').textContent=s.parcho?'Parchoté (+100)':'Parchoter +100';
+ document.querySelectorAll('[name=el]').forEach(i=>i.checked=s.els.includes(i.value));
+ const fmo=fmOf();const cell=(k,style='')=>{const i=s.picks[k];return `<div class="slot" style="${style}"><button data-pick="${k}" aria-label="${k}">${i?pic(i)||esc(i.name):`<small>${k}</small>`}${i&&badge(fmo[k])?`<span class="fmb">${badge(fmo[k])}</span>`:''}</button>${i?`<button data-lock="${k}" class="${s.locks.includes(k)?'on':''}" aria-label="Verrouiller">${s.locks.includes(k)?'🔒':'🔓'}</button><button data-del="${k}" aria-label="Retirer">✕</button>`:''}</div>`};
+ $('slots').innerHTML=['Amulette','Bouclier','Anneau1','Ceinture','Bottes'].map((k,n)=>cell(k,`grid-column:1;grid-row:${n+1}`)).join('')+['Coiffe','Arme','Anneau2','Cape','Familier'].map((k,n)=>cell(k,`grid-column:3;grid-row:${n+1}`)).join('')+`<div id="hero"><b>${esc(s.cls)}</b></div>`;
+ $('dofus').innerHTML=SLOTS.slice(10).map(k=>cell(k)).join('');hero(s.cls);
+ $('sets').textContent='Panoplies : '+([...new Set(Object.values(s.picks).map(i=>i.set).filter(Boolean))].join(', ')||'aucune');
+ const combo=[...new Set([...s.els.map(c=>C.includes(c)?c+'+Puissance':c),...Object.keys(s.min),...Object.keys(s.max)].filter(n=>n.includes('+')))],val=n=>n.split('+').reduce((t,x)=>t+(bst[x]||0),0),known=Object.values(G).flat(),other=Object.keys(s.stats).filter(k=>!known.includes(k));
+ $('stats').innerHTML=Object.entries({...(combo.length&&{Cumuls:combo}),...G,...(other.length&&{'Autres effets':other})}).map(([t,ns])=>`<div class="box"><h3>${t}</h3><div class="st"><span></span><small>Valeur · Min · Max</small></div>${ns.map(n=>`<div class="st"><span>${esc(n)}${['Vitalité',...C].includes(n)?detail(n):''}</span><b ${mark(n,val(n))}>${val(n)}</b>${C.includes(n)?`<em title="avec Puissance">=${val(n)+val('Puissance')}</em>`:''}<input type="number" data-min="${esc(n)}" value="${s.min[n]??''}" aria-label="${esc(n)} min"><input type="number" data-max="${esc(n)}" value="${s.max[n]??''}" aria-label="${esc(n)} max"></div>`).join('')}</div>`).join('');
+ $('vs').innerHTML='<option value="">Comparer avec…</option>'+list.map((x,i)=>i===at?'':`<option value="${i}">${esc(x.name)}</option>`).join('');$('compare').innerHTML='';$('spellList').innerHTML='';save()}
+async function refresh(){try{S().stats=await api('stats',{level:S().level,parcho:S().parcho,added:S().added,points:$('pts').value,elements:S().els,over:$('over').checked,exos:S().exos,picks:Object.fromEntries(Object.entries(S().picks).map(([k,i])=>[k,{id:i.id,rune:i.rune,stats:i.custom?i.stats:undefined}]))})}catch(e){$('status').textContent=e.message}draw()}
+function apply(n){const r=results[n],s=S(),keep=new Set([...forced,...s.locks.map(k=>s.picks[k]?.id)]);s.picks={...r.picks};s.locks=Object.keys(r.picks).filter(k=>keep.has(r.picks[k].id));s.stats=r.stats;s.added=r.added;s.exos=r.exos;s.fmRes=r.fmRes;draw();const fr=Object.entries(r.fmRes||{}).map(([e,n])=>n+' objet(s) en % res '+e);if(fr.length)$('sets').textContent+=' · À forger : '+fr.join(', ');const fo=fmOf(),ov=Object.entries(fo).filter(([k,f])=>f.vita).map(([k,f])=>s.picks[k].name+' (+'+f.vita+')');if(ov.length)$('sets').textContent+=' · Over vita : '+ov.join(', ');$('sets').textContent+=r.exos.length?' · Exos à forger : '+r.exos.join(', '):'';if(r.unchecked?.length)$('sets').textContent+=' · Condition à vérifier en jeu : '+r.unchecked.join(', ')}
+async function go(path,data){const s=S();$('results').textContent='Recherche en cours…';try{const j=await api(path,{...data,parcho:s.parcho,locked:locked(),ban:[s.ban||'',...(s.no||[])].join(','),custom:Object.fromEntries(Object.values(s.picks).filter(i=>i.custom).map(i=>[i.id,{stats:i.stats,rune:i.rune}])),time:$('time').value,over:$('over').checked,points:$('pts').value,exo:{PA:$('xpa').checked,PM:$('xpm').checked,'Portée':$('xpo').checked}});if(s!==S())return;results=j.results;forced=j.forced||[];if(path==='prompt'){$('over').checked=j.over;$('xpa').checked=!!j.exo.PA;$('xpm').checked=!!j.exo.PM;$('xpo').checked=!!j.exo['Portée']}if(path==='prompt'){s.level=j.request.level;s.min=j.request.min;s.els=j.elements;s.max={};$('stats').classList.add('crit');if(j.request.cls)s.cls=j.request.cls}
+ $('results').innerHTML=j.warnings.map(w=>`<span>${esc(w)}</span>`).join('')+results.map((r,i)=>`<button data-res="${i}">Stuff proposé ${i+1} ${r.valid?'(conforme':'(non conforme'}${r.proven?', optimum prouvé)':', temps écoulé)'}</button>`).join('');if(results.length)apply(0)}catch(e){$('results').textContent=e.message}}
+function cards(){const q=$('find').value.toLowerCase();$('cards').innerHTML=list.map((s,i)=>s.name.toLowerCase().includes(q)?`<button class="box" data-open="${i}"><b>${esc(s.name)}</b><br>${esc(s.cls)} ${s.level}<br>${Object.values(s.picks).map(pic).join('')}</button>`:'').join('')}
+const page=l=>{$('listPage').hidden=!l;$('edit').hidden=l;if(l)cards()};
+function open(i){at=i;results=[];$('results').textContent='';page(false);refresh()}
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,s=S();
+ if(d.pick){slot=d.pick;$('q').value='';$('tip').hidden=true;editor();$('dlg').showModal();search()}
+ if(d.lock){s.locks=s.locks.includes(d.lock)?s.locks.filter(x=>x!==d.lock):[...s.locks,d.lock];draw()}
+ if(d.del){delete s.picks[d.del];s.locks=s.locks.filter(x=>x!==d.del);refresh()}
+ if(d.item){s.picks[slot]=found[d.item];$('dlg').close();refresh()}
+ if(d.bdel){s.custom.splice(+d.bdel,1);draw()}
+ if(d.res)apply(d.res);if(d.open)open(+d.open)};
+async function search(){$('list').textContent='Chargement…';try{found=await api(`items?slot=${slot}&level=${S().level}&q=${encodeURIComponent($('q').value)}&stats=${encodeURIComponent([...document.querySelectorAll('[name=want]:checked')].map(x=>x.value).join(','))}`);$('list').innerHTML=found.map((i,n)=>`<button data-item="${n}" class="card"><span class="head">${pic(i)}<span><b>${esc(i.name)}</b><small>Niv. ${i.level}${i.set?' · '+esc(i.set):''}</small></span></span>${Object.entries(i.stats).filter(e=>e[1]).map(([k,v])=>`<span class="ln"><em class="${v<0?'neg':''}">${v}</em> ${esc(k)}</span>`).join('')}</button>`).join('')||'Aucun objet'}catch(e){$('list').textContent=e.message}}
+$('q').oninput=search;
+const LINES=Object.values(G).flat();
+$('want').innerHTML=LINES.map(n=>`<label><input type="checkbox" name="want" value="${n}"> ${n}</label>`).join('');$('want').onchange=search;
+function editor(){const i=S().picks[slot];$('current').innerHTML=i?`<details><summary>Modifier les lignes de ${esc(i.name)}${i.custom?' (modifié)':''}</summary>${Object.entries(i.stats).map(([n,v])=>`<div class="st"><span>${esc(n)}</span><input type="number" data-line="${esc(n)}" value="${v}" aria-label="${esc(n)}"></div>`).join('')}<div class="row"><select id="addLine" aria-label="Ajouter une ligne"><option value="">+ Ajouter une ligne</option>${LINES.map(n=>`<option>${n}</option>`).join('')}</select>${i.custom?'<button id="reset">Remettre l’objet d’origine</button>':''}</div></details>`:''}
+function edit(change){const s=S(),i=structuredClone(s.picks[slot]);change(i);i.custom=true;delete i.over;s.picks[slot]=i;if(!s.locks.includes(slot))s.locks.push(slot);refresh()}
+$('current').onchange=e=>{const d=e.target.dataset;if(d.line)edit(i=>{if(e.target.value===''||+e.target.value===0)delete i.stats[d.line];else i.stats[d.line]=+e.target.value});
+ else if(e.target.id==='addLine'&&e.target.value){edit(i=>i.stats[e.target.value]??=1);editor();$('current').firstChild.open=true}};
+$('current').onclick=async e=>{if(e.target.id!=='reset')return;const s=S(),name=s.picks[slot].name,id=s.picks[slot].id;const o=(await api(`items?slot=${slot}&level=${s.level}&q=${encodeURIComponent(name)}`)).find(x=>x.id===id);if(o){s.picks[slot]=o;editor();refresh()}};
+function tip(e){const b=e.target.closest?.('[data-pick]'),el=$('tip'),html=b&&!$('dlg').open?card(b.dataset.pick):'';el.hidden=!html;if(!html)return;el.innerHTML=html;const r=b.getBoundingClientRect(),right=r.right+10+el.offsetWidth<innerWidth;
+ el.style.left=Math.max(4,right?r.right+10:r.left-el.offsetWidth-10)+'px';el.style.top=Math.max(4,Math.min(r.top,innerHeight-el.offsetHeight-4))+'px'}
+document.addEventListener('mouseover',tip);document.addEventListener('focusin',tip);$('close').onclick=()=>$('dlg').close();
+$('mine').onclick=()=>page(true);$('find').oninput=cards;
+$('new').onclick=()=>{list.push(blank());open(list.length-1)};
+$('dup').onclick=()=>{list.push({...structuredClone(S()),name:S().name+' (copie)'});open(list.length-1)};
+$('rm').onclick=()=>{if(list.length>1&&confirm('Supprimer ce stuff ?')){list.splice(at,1);at=0;save();page(true)}};
+for(const[id,k]of[['name','name'],['cls','cls'],['level','level']])$(id).onchange=e=>{S()[k]=k==='level'?+e.target.value:e.target.value;k==='level'?refresh():draw()};
+$('showCrit').onclick=()=>$('stats').classList.toggle('crit');
+$('ban').onchange=e=>{S().ban=e.target.value;save()};
+document.querySelectorAll('[name=no]').forEach(i=>i.onchange=()=>{S().no=[...document.querySelectorAll('[name=no]:checked')].map(x=>x.value);save()});
+$('runes').onchange=e=>{S().runes=e.target.checked?16:0;save()};$('parcho').onclick=()=>{S().parcho=!S().parcho;refresh()};
+$('bs').innerHTML=['Puissance',...C,'PA','PM','Portée','Dommages','% Dommages finaux','% Dommages aux sorts','% Critique','Soin','res'].map(n=>`<option value="${n}">${n==='res'?'% toutes résistances':n}</option>`).join('');
+$('badd').onclick=()=>{const name=$('bn').value.trim(),v=+$('bv').value;if(!name||!v)return;(S().custom??=[]).push({name,stat:$('bs').value,v,max:Math.max(1,+$('bm').value||1)});$('bn').value=$('bv').value='';draw()};
+$('boosts').onchange=e=>{const b=allBoosts()[e.target.dataset.boost];(S().on??={})[b.name]=Math.min(b.max,Math.max(0,+e.target.value));draw()};
+$('stats').onchange=e=>{const d=e.target.dataset,k=d.min?'min':'max',n=d.min||d.max;if(e.target.value==='')delete S()[k][n];else S()[k][n]=+e.target.value;save();const b=e.target.parentElement.querySelector('b'),ok=(S().min[n]==null||+b.textContent>=S().min[n])&&(S().max[n]==null||+b.textContent<=S().max[n]);b.className=S().min[n]==null&&S().max[n]==null?'':ok?'ok':'ko'};
+$('els').innerHTML=C.map((c,i)=>`<label><input type="checkbox" name="el" value="${c}">${E[i]} </label>`).join('');
+$('els').onchange=()=>{S().els=[...document.querySelectorAll('[name=el]:checked')].map(i=>i.value);refresh()};
+$('pts').onchange=refresh;$('over').onchange=refresh;
+$('cls').innerHTML='Bellaphone Crâ Ecaflip Eliotrope Eniripsa Enutrof Féca Forgelance Huppermage Iop Osamodas Ouginak Pandawa Roublard Sacrieur Sadida Sram Steamer Xélor Zobal'.split(' ').map(c=>`<option>${c}</option>`).join('');
+$('run').onclick=()=>{const s=S();go('optimize',{level:s.level,min:s.min,max:s.max,elements:s.els,maxRunes:s.runes})};
+$('ask').onclick=()=>go('prompt',{text:$('prompt').value,maxRunes:S().runes});
+$('vs').onchange=e=>{const o=list[e.target.value];if(!o)return;const keys=[...new Set([...Object.keys(S().stats),...Object.keys(o.stats)])];
+ $('compare').innerHTML=`<div class="box"><div class="st"><span><b>Statistique</b></span><b>${esc(S().name)}</b> / <b>${esc(o.name)}</b></div>${keys.map(k=>{const a=S().stats[k]||0,b=o.stats[k]||0;return `<div class="st"><span>${esc(k)}</span>${a} / ${b} <em>${a-b>0?'+':''}${a-b}</em></div>`}).join('')}${SLOTS.map(k=>`<div class="st"><span>${k}</span>${esc(S().picks[k]?.name||'—')} / ${esc(o.picks[k]?.name||'—')}</div>`).join('')}</div>`};
+$('theme').innerHTML=Object.keys(T).map(n=>`<option>${n}</option>`).join('');$('theme').value=theme.name;
+$('theme').onchange=e=>{theme={name:e.target.value};paint();save()};
+for(const[id,k]of[['cbg','bg'],['ca','a'],['cb','b']])$(id).oninput=e=>{theme[k]=e.target.value;if(k==='bg'){const n=parseInt(e.target.value.slice(1),16),light=.299*(n>>16)+.587*(n>>8&255)+.114*(n&255)>140;theme.t=light?'#10121c':'#ffffff';theme.p=light?'#ffffff':`color-mix(in srgb,${e.target.value},white 7%)`}paint();save()};
+let sp=[];
+$('res').insertAdjacentHTML('beforeend',['Neutre',...E].map(e=>`<span>${e} <input type="number" id="rf${e}" value="0" aria-label="${e} fixe" style="width:55px"><input type="number" id="rp${e}" value="0" aria-label="${e} %" style="width:55px"></span>`).join(''));
+function hit(l,crit){const st=boosted(),v=k=>st[k]||0,stat={Neutre:'Force',Terre:'Force',Feu:'Intelligence',Eau:'Chance',Air:'Agilité'}[l.element];
+ return ['min','max'].map(k=>{let d=Math.floor(l[k]*(100+v(stat)+v('Puissance'))/100)+v('Dommages')+v('Dommages '+l.element)+(crit?v('Dommages Critiques'):0);
+  d=Math.floor(d*(1+v('% Dommages aux sorts')/100));d=Math.floor(d*(1+v($('range').value==='Mêlée'?'% Dommages mêlée':'% Dommages distance')/100));
+  d=Math.floor(d*(1+v('% Dommages finaux')/100));
+  return Math.max(0,Math.floor((d-$('rf'+l.element).value)*(1-$('rp'+l.element).value/100)))}).join(' - ')}
+const spellCards=()=>{$('spellList').innerHTML=sp.map(s=>`<div class="box"><div class="row">${pic(s)}<b>${esc(s.name)}</b></div><small>${s.pa} PA · PO ${s.po} · CC ${s.cc?s.cc+(S().stats['% Critique']||0):0}%</small>${s.normal.map(l=>`<div class="st"><span>${l.element}</span><b>${hit(l)}</b></div>`).join('')||'<div>Pas de dégâts directs</div>'}${s.crit.map(l=>`<div class="st"><span>${l.element} CC</span><em style="width:auto">${hit(l,true)}</em></div>`).join('')}</div>`).join('')};
+$('loadSpells').onclick=async()=>{$('spellList').textContent='Chargement…';try{sp=await api(`spells?cls=${encodeURIComponent(S().cls)}&level=${S().level}`);spellCards()}catch(e){$('spellList').textContent=e.message}};
+$('range').onchange=$('res').oninput=spellCards;
+paint();draw();
+(async function status(){try{const h=await api('health');$('status').textContent=h.erreur||`${h.objets} objets Dofus chargés`;h.erreur?setTimeout(status,3000):refresh()}catch{$('status').textContent='Serveur injoignable'}})();
+</script></html>
